@@ -1,33 +1,31 @@
 #include "header.h"
 
+#define ASSET_PATH "./assets/"
+
 Database CreateDatabase()
 {
     return (Database){
         .maskTypes = {
-            (MaskData){ 
-                LoadTexture("assets/mask_left_1.png"),
-                LoadTexture("assets/mask_left_1.png")
-            },
-            (MaskData){ 
-                LoadTexture("assets/mask_left_2.png"),
-                LoadTexture("assets/mask_left_2.png")
-            },
-            (MaskData){ 
-                LoadTexture("assets/mask_left_3.png"),
-                LoadTexture("assets/mask_left_3.png")
-            },
-            (MaskData){ 
-                LoadTexture("assets/mask_left_4.png"),
-                LoadTexture("assets/mask_left_4.png")
-            }
+            LoadTexture("./assets/mask1.png"),
+            LoadTexture("./assets/mask2.png"),
+            LoadTexture("./assets/mask3.png"),
+            LoadTexture("./assets/mask4.png"),
         },
-        .deathMask = LoadTexture("assets/death_mask.png"),
+        .deathMask = LoadTexture("./assets/death_mask.png"),
         .icons = (IconData){
-            .healthIcon = LoadTexture("assets/health_icon.png"),
-            .nailIcon = LoadTexture("assets/nail_icon.png"),
-            .timeIcon = LoadTexture("assets/time_icon.png"),
+            .healthIcon = LoadTexture("./assets/health_icon.png"),
+            .nailIcon = LoadTexture("./assets/nail_icon.png"),
+            .timeIcon = LoadTexture("./assets/time_icon.png"),
         }
     };
+
+    for(int i = 0; i < MASK_TYPE_COUNT; i++){
+        SetTextureFilter(database.maskTypes[i], TEXTURE_FILTER_ANISOTROPIC_16X);
+    }
+    SetTextureFilter(database.deathMask, TEXTURE_FILTER_ANISOTROPIC_16X);
+    SetTextureFilter(database.icons.healthIcon, TEXTURE_FILTER_ANISOTROPIC_16X);
+    SetTextureFilter(database.icons.nailIcon, TEXTURE_FILTER_ANISOTROPIC_16X);
+    SetTextureFilter(database.icons.timeIcon, TEXTURE_FILTER_ANISOTROPIC_16X);
 }
 
 

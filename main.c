@@ -18,19 +18,18 @@ int main(void)
     // Initialization
     //--------------------------------------------------------------------------------------
     const int targetFPS = 60;
-    const int screenWidth = 800;
-    const int screenHeight = 450;
     const short fontSize = 30;
 
 
     Color bgColor = (struct Color){ 0, 0, 0, 255 };
 
-    database = CreateDatabase();
-    currentScene = NEW_MASK;
+    nextScene = NEW_MASK;
 
     GameContext gameContext = {0};
 
-    InitWindow(screenWidth, screenHeight, "ggj2026 - project death mask");
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "ggj2026 - project death mask");
+    database = CreateDatabase(); // must be called after initializing the window
+
 
     SetTargetFPS(targetFPS);               // Set our game to run at 60 frames-per-second
     //--------------------------------------------------------------------------------------
@@ -43,13 +42,16 @@ int main(void)
             switch(nextScene){
                 case TITLE:
                     //LoadTitleScene();
+                    break;
                 case NEW_MASK:
                     LoadNewMaskScene(1, &gameContext);
                     currentScene = nextScene;
+                    break;
                 case GAMEPLAY:
                     LoadGameplayScene();
+                    break;
                 case SCORE:
-                    //LoadScoreScene();
+                    break;
             }
         }
 
@@ -59,21 +61,28 @@ int main(void)
 
             ClearBackground(bgColor);
 
-            //DrawTextCentered(message, (Vector2){textOrigin.x, textOrigin.y}, fontSize, invertColor(bgColor));
-
-            // change background and text color
-
+            switch(currentScene){
+                case TITLE:
+                    break;
+                case NEW_MASK:
+                    DrawNewMaskScene(&gameContext);
+                    break;
+                case GAMEPLAY:
+                    break;
+                case SCORE:
+                    break;
+            }
 
             // draw frame and timeframe values
-            DrawText("time:", 3, 0, 20, bgColor);
-            DrawText( TextFormat("%.3f", GetTime()), 120, 0, 20, bgColor);
+            // DrawText("time:", 3, 0, 20, bgColor);
+            // DrawText( TextFormat("%.3f", GetTime()), 120, 0, 20, bgColor);
 
-            // frame time (delta time) is an inverse of fps
-            DrawText("time frame:", 3, 20, 20, bgColor);
-            DrawText( TextFormat("%.9f", GetFrameTime()), 120, 20, 20, bgColor);
+            // // frame time (delta time) is an inverse of fps
+            // DrawText("time frame:", 3, 20, 20, bgColor);
+            // DrawText( TextFormat("%.9f", GetFrameTime()), 120, 20, 20, bgColor);
 
-            DrawText("FPS:", 3, 40, 20, bgColor);
-            DrawFPS(120, 40);
+            // DrawText("FPS:", 3, 40, 20, bgColor);
+            // DrawFPS(120, 40);
 
         EndDrawing();
         //----------------------------------------------------------------------------------

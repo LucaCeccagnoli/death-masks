@@ -5,12 +5,6 @@ Config config;
 Scene currentScene;
 Scene nextScene;
 
-void DrawTextCentered(const char* message, Vector2 origin, int fontSize, Color color){
-    Vector2 textSize = MeasureTextEx(GetFontDefault(), message, fontSize, 2);
-    Vector2 textCenter = { origin.x - textSize.x/2, origin.y - textSize.y/2 };
-    DrawText(message, textCenter.x,  textCenter.y, fontSize,  color);
-}
-
 //------------------------------------------------------------------------------------
 // Program main entry point
 //------------------------------------------------------------------------------------
@@ -27,6 +21,8 @@ int main(void)
     nextScene = NEW_MASK;
 
     GameContext gameContext = {0};
+    gameContext.health = 3;
+    gameContext.score = 9999;
 
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "ggj2026 - project death mask");
     database = CreateDatabase(); // must be called after initializing the window

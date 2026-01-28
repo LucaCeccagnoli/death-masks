@@ -10,7 +10,11 @@
 #define SCREEN_WIDTH 800 * 1.5
 #define SCREEN_HEIGHT 450 * 1.5
 #define MASK_SCALE 2 // needs to be an integer to avoid scaling artifacts
+#define ICON_SCALE 2
 #define MASK_PADDING_FACTOR 0.005
+#define HEALTH_ICON_PADDING 6
+#define NAIL_ICON_PADDING 4
+#define TIME_FONT_SIZE 40
 
 typedef enum {
     TITLE = 0,
@@ -39,7 +43,7 @@ typedef struct {
 
 typedef struct {
     Texture2D maskTypes[MASK_TYPE_COUNT];
-    Texture2D deathMask;
+    Texture2D evilMask;
     IconData icons;
 } Database;
 
@@ -49,6 +53,12 @@ Database CreateDatabase();
 typedef struct {
     float finalMaskWidth;
     float finalMaskHeight;
+    float finalIconWidth;
+    float finalIconHeight;
+    float uiLeftPadding;
+    float uiRightPadding;
+    float uiTopPadding;
+    float uiBottomPadding;
 } Config;
 
 Config CreateConfig();
@@ -76,6 +86,7 @@ typedef struct {
 typedef struct {
     int health;
     int roundsWon;
+    int score;
     RoundContext roundCtx;
 } GameContext;
 
@@ -91,4 +102,7 @@ void LoadScoreScene();
 void CheckNewMaskSceneMouseCollisions(GameContext *gameCtx);
 
 void DrawNewMaskScene(GameContext *gameCtx);
+
+void DrawTextCentered(const Rectangle bounds, int fontSize, Color color, const char *text);
+void DrawTextRight(const Rectangle bounds, int fontSize, Color color, const char *text);
 #endif

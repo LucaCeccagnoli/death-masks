@@ -11,7 +11,7 @@ Database CreateDatabase()
             LoadTexture("./assets/mask3.png"),
             LoadTexture("./assets/mask4.png"),
         },
-        .deathMask = LoadTexture("./assets/death_mask.png"),
+        .evilMask = LoadTexture("./assets/maskEvil.png"),
         .icons = (IconData){
             .healthIcon = LoadTexture("./assets/health_icon.png"),
             .nailIcon = LoadTexture("./assets/nail_icon.png"),
@@ -22,7 +22,7 @@ Database CreateDatabase()
     for(int i = 0; i < MASK_TYPE_COUNT; i++){
         SetTextureFilter(database.maskTypes[i], TEXTURE_FILTER_ANISOTROPIC_16X);
     }
-    SetTextureFilter(database.deathMask, TEXTURE_FILTER_ANISOTROPIC_16X);
+    SetTextureFilter(database.evilMask, TEXTURE_FILTER_ANISOTROPIC_16X);
     SetTextureFilter(database.icons.healthIcon, TEXTURE_FILTER_ANISOTROPIC_16X);
     SetTextureFilter(database.icons.nailIcon, TEXTURE_FILTER_ANISOTROPIC_16X);
     SetTextureFilter(database.icons.timeIcon, TEXTURE_FILTER_ANISOTROPIC_16X);

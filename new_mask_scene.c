@@ -75,7 +75,8 @@ void InitRoundMasks(RoundContext *round)
             evilMask = (MaskInstance){
                 .leftId = GetRandomValue(0, MASK_TYPE_COUNT - 1),
                 .rightId = GetRandomValue(0, MASK_TYPE_COUNT - 1),
-                .isEvil = true
+                .isEvil = true,
+                .isNailed = false
             };
         }while ( !IsMaskValid( &evilMask, round->masks, round->totalMaskCount, evilMaskSlot ) );   
 
@@ -95,7 +96,8 @@ void InitRoundMasks(RoundContext *round)
             emptyMask = (MaskInstance){
                 .leftId = GetRandomValue(0, MASK_TYPE_COUNT - 1),
                 .rightId = GetRandomValue(0, MASK_TYPE_COUNT - 1),
-                .isEvil = false
+                .isEvil = false,
+                .isNailed = false
             }; 
         } while ( !IsMaskValid(&emptyMask, round->masks, round->totalMaskCount, i) );
     
@@ -196,7 +198,7 @@ void LoadNewMaskScene(int level, GameContext *gameCtx)
 }
 
 // --------------------------------------------------------------------------------------------------
-// DRAW
+// DRAWING
 // --------------------------------------------------------------------------------------------------
 
 Rectangle GetMaskBounds(Vector2 *maskOrigin)
@@ -209,11 +211,35 @@ Rectangle GetMaskBounds(Vector2 *maskOrigin)
     };
 }
 
-void DrawMask(int leftMaskId, int rightMaskId, Vector2 origin, float maskWidth, float maskHeight)
+void DrawIcon(Texture2D sprite, Vector2 origin, float scale)
 {
-    Texture2D leftSprite = database.maskTypes[leftMaskId];
-    Texture2D rightSprite = database.maskTypes[rightMaskId];
+    Rectangle srcRect = (Rectangle){
+        .x = 0,
+        .y = 0,
+        .width = TEX_MASK_WIDTH,
+        .height = TEX_MASK_HEIGHT
+    };
 
+    Rectangle dstRect = (Rectangle){
+        .x = origin.x,
+        .y = origin.y,
+        .width = TEX_MASK_WIDTH * scale,
+        .height = TEX_MASK_HEIGHT * scale
+    };
+
+    DrawTexturePro(
+        sprite,
+        srcRect,
+        dstRect,
+        (Vector2){0},
+        0.0f,
+        WHITE
+    );
+
+}
+
+void DrawMask(Texture2D leftSprite, Texture2D rightSprite, Vector2 origin, float maskWidth, float maskHeight)
+{
     int halfSourceWidth = (TEX_MASK_WIDTH / 2) - 1;
     int halfDestWidth = maskWidth / 2; // always rounded down?
     
@@ -279,18 +305,75 @@ void DrawNewMaskScene(GameContext *gameCtx)
         MaskInstance *mask = &round->masks[i];
         Vector2 *maskOrigin = &round->maskOrigins[i];
 
+        // draw masks
+        if(mask->isEvil){
+            // draw creeper behind mask
+            DrawMask( 
+                database.evilMask, 
+                database.evilMask, 
+                *maskOrigin, 
+                config.finalMaskWidth,
+                config.finalMaskHeight
+            );
+        }
+
         DrawMask( 
-            mask->leftId, 
-            mask->rightId, 
+            database.maskTypes[mask->leftId],
+            database.maskTypes[mask->rightId], 
             *maskOrigin, 
             config.finalMaskWidth,
             config.finalMaskHeight
         );
 
+        // draw UI
         if(mask->isNailed)
         {
             DrawRectangleRoundedLines( GetMaskBounds(maskOrigin), 0.2f, 4, RED );
         }
+
+        // hit points
+        for(int i = 0; i < gameCtx->health; i++){
+            DrawIcon(
+                database.icons.healthIcon,
+                (Vector2){
+                    config.uiLeftPadding + i * (TEX_MASK_WIDTH + HEALTH_ICON_PADDING * ICON_SCALE),
+                    config.uiTopPadding
+                }, ICON_SCALE);
+        }
+
+        // nails
+        for(int i = 0; i < round->nails; i++){
+            DrawIcon(
+                database.icons.nailIcon,
+                (Vector2){
+                    config.uiLeftPadding + i * (TEX_MASK_WIDTH + NAIL_ICON_PADDING * ICON_SCALE),
+                    config.uiTopPadding + (TEX_MASK_HEIGHT * ICON_SCALE )
+                }, ICON_SCALE); 
+        }
+
+        // time
+        float timeRectWidth = SCREEN_WIDTH / 10;
+        float timeRectHeight = SCREEN_HEIGHT / 16;
+        Rectangle timeRect = (Rectangle){
+            .x = SCREEN_WIDTH/2 - timeRectWidth/2 ,
+            .y = SCREEN_HEIGHT - SCREEN_HEIGHT/10 - timeRectHeight - config.uiBottomPadding,
+            .width = timeRectWidth,
+            .height = timeRectHeight
+        };
+        //DrawRectangleLinesEx(timeRect, 2, GREEN);
+        DrawTextCentered(timeRect, TIME_FONT_SIZE, WHITE, TextFormat("%d", round->curTime));
+
+        // score
+        float scoreRectWidht = SCREEN_WIDTH / 4;
+        float scoreRectHeight = SCREEN_HEIGHT / 16;
+        Rectangle scoreRect = (Rectangle){
+            .x = SCREEN_WIDTH - scoreRectWidht - config.uiRightPadding ,
+            .y = config.uiTopPadding,
+            .width = scoreRectWidht,
+            .height = scoreRectHeight
+        };
+        //DrawRectangleLinesEx(scoreRect, 2, GREEN);
+        DrawTextRight(scoreRect, TIME_FONT_SIZE, WHITE, TextFormat("%d", gameCtx->score));
     }
 }
 

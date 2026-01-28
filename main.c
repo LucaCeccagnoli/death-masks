@@ -1,6 +1,7 @@
 #include "header.h"
 
 Database database;
+Config config;
 Scene currentScene;
 Scene nextScene;
 
@@ -29,7 +30,7 @@ int main(void)
 
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "ggj2026 - project death mask");
     database = CreateDatabase(); // must be called after initializing the window
-
+    config = CreateConfig();
 
     SetTargetFPS(targetFPS);               // Set our game to run at 60 frames-per-second
     //--------------------------------------------------------------------------------------
@@ -54,6 +55,21 @@ int main(void)
                     break;
             }
         }
+
+        // Check Input
+        //----------------------------------------------------------------------------------
+        switch(currentScene){
+            case TITLE:
+                break;
+            case NEW_MASK:
+                CheckNewMaskSceneMouseCollisions(&gameContext);
+                break;
+            case GAMEPLAY:
+                break;
+            case SCORE:
+                break;
+        }
+
 
         // Draw
         //----------------------------------------------------------------------------------

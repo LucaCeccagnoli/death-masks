@@ -7,9 +7,9 @@
 
 #include "raylib.h"
 
-#define SCREEN_WIDTH 800
-#define SCREEN_HEIGHT 450
-#define MASK_SCALE 3 // needs to be an integer to avoid scaling artifacts
+#define SCREEN_WIDTH 800 * 1.5
+#define SCREEN_HEIGHT 450 * 1.5
+#define MASK_SCALE 2 // needs to be an integer to avoid scaling artifacts
 #define MASK_PADDING_FACTOR 0.005
 
 typedef enum {
@@ -26,10 +26,11 @@ enum {
     MAX_TOTAL_MASKS = 16,
 
     // drawing
-    TEX_MASK_LENGTH = 32,
+    TEX_MASK_WIDTH = 32,
     TEX_MASK_HEIGHT = 32,
 };
 
+// database
 typedef struct {
     Texture2D healthIcon;
     Texture2D nailIcon;
@@ -44,10 +45,21 @@ typedef struct {
 
 Database CreateDatabase();
 
+// runtime config
+typedef struct {
+    float finalMaskWidth;
+    float finalMaskHeight;
+} Config;
+
+Config CreateConfig();
+
+// game objects
+
 typedef struct {
     int leftId;
     int rightId;
     bool isEvil;
+    bool isNailed;
 } MaskInstance;
 
 typedef struct {
@@ -58,6 +70,7 @@ typedef struct {
     int totalMaskCount;
 
     MaskInstance masks[MAX_TOTAL_MASKS];
+    Vector2 maskOrigins[MAX_TOTAL_MASKS];
 } RoundContext;
 
 typedef struct {
@@ -67,12 +80,15 @@ typedef struct {
 } GameContext;
 
 extern Database database;
+extern Config config;
 extern const bool maskLayoutTable[MAX_TOTAL_MASKS][5][5];
 
 void LoadTitleScene();
 void LoadNewMaskScene(int level, GameContext *gameCtx);
 void LoadGameplayScene();
 void LoadScoreScene();
+
+void CheckNewMaskSceneMouseCollisions(GameContext *gameCtx);
 
 void DrawNewMaskScene(GameContext *gameCtx);
 #endif

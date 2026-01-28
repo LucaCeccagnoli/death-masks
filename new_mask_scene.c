@@ -103,35 +103,6 @@ void InitRoundMasks(RoundContext *round)
     }
 }
 
-void LoadNewMaskScene(int level, GameContext *gameCtx)
-{
-    // set difficulty according to level
-    int evilMasks = 2;
-    int nails = 3;
-    int totalMasks = 8;
-    int time = 30;
-
-    // regenerate round context
-    RoundContext *round = &gameCtx->roundCtx; 
-    *round = (RoundContext){
-        .curTime = time,
-        .maxTime = time,
-        .nails = nails,
-        .evilMaskCount = evilMasks,
-        .totalMaskCount = totalMasks,
-        .masks = {0}
-    };
-
-    // generate total masks
-    // random, except for the ones that were picked 
-    InitRoundMasks(round);
-    ValidateRoundContext(round);
-}
-
-// --------------------------------------------------------------------------------------------------
-// DRAW
-// --------------------------------------------------------------------------------------------------
-
 static void ComputeMaskOrigins(Vector2 *origins, int count, float maskWidth, float maskHeight)
 {
     assert(0 <= count);
@@ -184,6 +155,7 @@ static void ComputeMaskOrigins(Vector2 *origins, int count, float maskWidth, flo
     float centerX = SCREEN_WIDTH / 2.0f;
     float centerY = SCREEN_HEIGHT / 2.0f;
 
+
     // Offset to center layout
     float offsetX = centerX - layoutWidth / 2.0f;
     float offsetY = centerY - layoutHeight / 2.0f;
@@ -196,32 +168,88 @@ static void ComputeMaskOrigins(Vector2 *origins, int count, float maskWidth, flo
     }
 }
 
+void LoadNewMaskScene(int level, GameContext *gameCtx)
+{
+    // set difficulty according to level
+    int evilMasks = 2;
+    int nails = 3;
+    int totalMasks = 16;
+    int time = 30;
+
+    // regenerate round context
+    RoundContext *round = &gameCtx->roundCtx; 
+    *round = (RoundContext){
+        .curTime = time,
+        .maxTime = time,
+        .nails = nails,
+        .evilMaskCount = evilMasks,
+        .totalMaskCount = totalMasks,
+        .masks = {0}
+    };
+
+    // generate total masks
+    // random, except for the ones that were picked 
+    InitRoundMasks(round);
+    ValidateRoundContext(round);
+    
+    ComputeMaskOrigins(round->maskOrigins, round->totalMaskCount, config.finalMaskWidth, config.finalMaskHeight);
+}
+
+// --------------------------------------------------------------------------------------------------
+// DRAW
+// --------------------------------------------------------------------------------------------------
+
+Rectangle GetMaskBounds(Vector2 *maskOrigin)
+{
+    return (Rectangle){ 
+        .x = maskOrigin->x,
+        .y = maskOrigin->y,
+        .width = config.finalMaskWidth,
+        .height = config.finalMaskHeight
+    };
+}
+
 void DrawMask(int leftMaskId, int rightMaskId, Vector2 origin, float maskWidth, float maskHeight)
 {
     Texture2D leftSprite = database.maskTypes[leftMaskId];
     Texture2D rightSprite = database.maskTypes[rightMaskId];
 
-    int halfWidth = maskWidth / 2; // always rounded down?
+    int halfSourceWidth = (TEX_MASK_WIDTH / 2) - 1;
+    int halfDestWidth = maskWidth / 2; // always rounded down?
     
-    Rectangle leftDrawRect = (Rectangle){
+    Rectangle srcLeftRect = (Rectangle){
+        .x = 0, 
+        .y = 0, 
+        .width = halfSourceWidth,
+        .height = TEX_MASK_HEIGHT 
+    };
+    
+    Rectangle srcRightRect = (Rectangle){
+        .x = halfSourceWidth + 2, 
+        .y = 0, 
+        .width = halfSourceWidth, 
+        .height = TEX_MASK_HEIGHT 
+    };
+
+    Rectangle destLeftRect = (Rectangle){
         .x = origin.x,
         .y = origin.y,
-        .width = halfWidth,
+        .width = halfDestWidth,
         .height = maskHeight
     };
 
-    Rectangle rightDrawRect = (Rectangle) {
-        .x = origin.x + (int)( halfWidth),
+    Rectangle destRightRect = (Rectangle) {
+        .x = origin.x + halfDestWidth,
         .y = origin.y,
-        .width = halfWidth,
+        .width = halfDestWidth,
         .height = maskHeight
     };
 
     // left half
     DrawTexturePro(
         leftSprite,
-        (Rectangle){0, 0, halfWidth, TEX_MASK_HEIGHT } ,
-        leftDrawRect,
+        srcLeftRect,
+        destLeftRect,
         (Vector2){0},
         0.0f,
         WHITE
@@ -230,34 +258,82 @@ void DrawMask(int leftMaskId, int rightMaskId, Vector2 origin, float maskWidth, 
     // right half
     DrawTexturePro(
         rightSprite,
-        (Rectangle){halfWidth + 2, 0, halfWidth, TEX_MASK_HEIGHT } ,
-        rightDrawRect,
+        srcRightRect,
+        destRightRect,
         (Vector2){0},
         0.0f,
         WHITE
     );
 
-    DrawRectangleLines(leftDrawRect.x, leftDrawRect.y, leftDrawRect.width, leftDrawRect.height, RED);
-    DrawRectangleLines(rightDrawRect.x, rightDrawRect.y, rightDrawRect.width, rightDrawRect.height, GREEN);
+    // DrawRectangleLines(destLeftRect.x, destLeftRect.y, destLeftRect.width, destLeftRect.height, RED);
+    // DrawRectangleLines(destRightRect.x, destRightRect.y, destRightRect.width, destRightRect.height, GREEN);
 }
+
+
 
 void DrawNewMaskScene(GameContext *gameCtx)
 {
     RoundContext *round = &gameCtx->roundCtx;
-    Vector2 origins[round->totalMaskCount];
-
-    float maskWidth = (TEX_MASK_LENGTH - 2) * MASK_SCALE;
-    float maskHeight = (TEX_MASK_LENGTH - 2) * MASK_SCALE;
-
-    ComputeMaskOrigins(origins, round->totalMaskCount, maskWidth, maskHeight);
 
     for(int i = 0; i < round->totalMaskCount; i++){
+        MaskInstance *mask = &round->masks[i];
+        Vector2 *maskOrigin = &round->maskOrigins[i];
+
         DrawMask( 
-            round->masks[i].leftId, 
-            round->masks[i].rightId, 
-            origins[i], 
-            maskWidth,
-            maskHeight
+            mask->leftId, 
+            mask->rightId, 
+            *maskOrigin, 
+            config.finalMaskWidth,
+            config.finalMaskHeight
         );
+
+        if(mask->isNailed)
+        {
+            DrawRectangleRoundedLines( GetMaskBounds(maskOrigin), 0.2f, 4, RED );
+        }
+    }
+}
+
+
+void CheckNewMaskSceneMouseCollisions(GameContext *gameCtx)
+{
+    RoundContext *round = &gameCtx->roundCtx;
+    Vector2 mousePosition = GetMousePosition();
+
+    for(int i = 0; i < round->totalMaskCount; i++)
+    {
+        MaskInstance *mask = &round->masks[i];
+        Vector2 *maskOrigin = &round->maskOrigins[i];
+        Rectangle maskBounds = GetMaskBounds(maskOrigin);
+
+        bool mouseOver = CheckCollisionPointRec(mousePosition, maskBounds); 
+        bool mouseClicked = IsMouseButtonReleased(MOUSE_BUTTON_LEFT); 
+
+        // hovering over a mask
+        if(mouseOver){
+            DrawRectangleRoundedLines( maskBounds, 0.2f, 4, WHITE );
+
+            // clicking a mask
+            if( mouseClicked)
+            {
+                // if mask is not nailed
+                if(mask->isNailed == false){
+                    // try to nail the mask
+                    if(round->nails > 0){
+                        round->nails--;
+                        mask->isNailed = true;
+
+                        // play sound
+                    }
+                // if mask is nailed
+                } else {
+                    // take the nail back
+                    round->nails++;
+                    mask->isNailed = false;
+
+                    // play sound
+                }
+            }
+        }
     }
 }

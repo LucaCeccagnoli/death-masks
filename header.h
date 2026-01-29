@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <math.h>
+#include <float.h>
 
 #include "raylib.h"
 
@@ -14,7 +15,11 @@
 #define MASK_PADDING_FACTOR 0.005
 #define HEALTH_ICON_PADDING 6
 #define NAIL_ICON_PADDING 4
+
+#define MASK_OPENING_SPEED 200
+
 #define TIME_FONT_SIZE 40
+
 
 typedef enum {
     TITLE = 0,
@@ -66,18 +71,38 @@ Config CreateConfig();
 // game objects
 
 typedef struct {
+    // logic fields
     int leftId;
     int rightId;
     bool isEvil;
     bool isNailed;
+
+    // drawing fields
+    double openedTime;
 } MaskInstance;
 
 typedef struct {
-    int maxTime;
-    int curTime;
+    double endTime; // time from StartDrawing() at which the timer is supposed to end
+    bool isRunning; 
+} Timer;
+
+typedef enum {
+    CHOOSE_NEW_MASK,
+    NAILING,
+    CHECKING,
+    DAMAGE,
+} RoundState;
+
+typedef struct {
     int nails;
     int evilMaskCount;
     int totalMaskCount;
+
+    int roundDuration;
+    int secondsTaken;   // how much it took to end the round
+
+    RoundState roundState;
+    Timer roundTimer;
 
     MaskInstance masks[MAX_TOTAL_MASKS];
     Vector2 maskOrigins[MAX_TOTAL_MASKS];
@@ -101,8 +126,18 @@ void LoadScoreScene();
 
 void CheckNewMaskSceneMouseCollisions(GameContext *gameCtx);
 
+void UpdateNewMaskScene(GameContext *ctx);
 void DrawNewMaskScene(GameContext *gameCtx);
 
 void DrawTextCentered(const Rectangle bounds, int fontSize, Color color, const char *text);
 void DrawTextRight(const Rectangle bounds, int fontSize, Color color, const char *text);
+
+// timer
+Timer CreateTimer();
+void StartTimer(Timer *timer, double duration);
+void StopTimer(Timer *timer);
+bool IsTimerElapsed(Timer *timer);
+bool IsTimerRunning(Timer *timer);
+double TimerTimeLeft(Timer *timer);
+
 #endif

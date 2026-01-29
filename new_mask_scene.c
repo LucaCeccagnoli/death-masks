@@ -10,7 +10,7 @@ static void PrintRoundMasks(RoundContext *round)
     }
 }
 
-bool IsMaskValid(MaskInstance *mask, MaskInstance *maskArray, int maskCount, int maskIndex){
+static bool IsMaskValid(MaskInstance *mask, MaskInstance *maskArray, int maskCount, int maskIndex){
     for(int i = 0; i < maskCount; i++) {
         MaskInstance *currentMask = &maskArray[i];
 
@@ -25,7 +25,7 @@ bool IsMaskValid(MaskInstance *mask, MaskInstance *maskArray, int maskCount, int
     return true;
 }
 
-void ValidateRoundContext(RoundContext *round)
+static void ValidateRoundContext(RoundContext *round)
 {
     // debug function
     PrintRoundMasks(round);
@@ -52,7 +52,7 @@ void ValidateRoundContext(RoundContext *round)
     }
 }
 
-void InitRoundMasks(RoundContext *round)
+static void InitRoundMasks(RoundContext *round)
 {
     // tracks which slots already have a mask
     bool usedSlots[MAX_TOTAL_MASKS] = {0};
@@ -76,7 +76,8 @@ void InitRoundMasks(RoundContext *round)
                 .leftId = GetRandomValue(0, MASK_TYPE_COUNT - 1),
                 .rightId = GetRandomValue(0, MASK_TYPE_COUNT - 1),
                 .isEvil = true,
-                .isNailed = false
+                .isNailed = false,
+                .openedTime = 0
             };
         }while ( !IsMaskValid( &evilMask, round->masks, round->totalMaskCount, evilMaskSlot ) );   
 
@@ -176,17 +177,22 @@ void LoadNewMaskScene(int level, GameContext *gameCtx)
     int evilMasks = 2;
     int nails = 3;
     int totalMasks = 16;
-    int time = 30;
+    int roundDuration = 30;
 
     // regenerate round context
     RoundContext *round = &gameCtx->roundCtx; 
     *round = (RoundContext){
-        .curTime = time,
-        .maxTime = time,
         .nails = nails,
         .evilMaskCount = evilMasks,
         .totalMaskCount = totalMasks,
-        .masks = {0}
+        .roundDuration = roundDuration,
+        .secondsTaken = 0,
+
+        .roundTimer = (Timer){.isRunning = false, .endTime = 0},
+        .masks = {0},
+        .maskOrigins = {0},
+
+        .roundState = CHOOSE_NEW_MASK
     };
 
     // generate total masks
@@ -195,13 +201,16 @@ void LoadNewMaskScene(int level, GameContext *gameCtx)
     ValidateRoundContext(round);
     
     ComputeMaskOrigins(round->maskOrigins, round->totalMaskCount, config.finalMaskWidth, config.finalMaskHeight);
+
+    // start the round
+    StartTimer(&round->roundTimer, roundDuration);
 }
 
 // --------------------------------------------------------------------------------------------------
 // DRAWING
 // --------------------------------------------------------------------------------------------------
 
-Rectangle GetMaskBounds(Vector2 *maskOrigin)
+static Rectangle GetMaskBounds(Vector2 *maskOrigin)
 {
     return (Rectangle){ 
         .x = maskOrigin->x,
@@ -211,7 +220,7 @@ Rectangle GetMaskBounds(Vector2 *maskOrigin)
     };
 }
 
-void DrawIcon(Texture2D sprite, Vector2 origin, float scale)
+static void DrawIcon(Texture2D sprite, Vector2 origin, float scale)
 {
     Rectangle srcRect = (Rectangle){
         .x = 0,
@@ -238,10 +247,13 @@ void DrawIcon(Texture2D sprite, Vector2 origin, float scale)
 
 }
 
-void DrawMask(Texture2D leftSprite, Texture2D rightSprite, Vector2 origin, float maskWidth, float maskHeight)
+static void DrawMask(MaskInstance *mask, Vector2 origin, float maskWidth, float maskHeight)
 {
+    Texture2D leftSprite = database.maskTypes[mask->leftId];
+    Texture2D rightSprite = database.maskTypes[mask->rightId];
+
     int halfSourceWidth = (TEX_MASK_WIDTH / 2) - 1;
-    int halfDestWidth = maskWidth / 2; // always rounded down?
+    int halfDestWidth = maskWidth / 2;
     
     Rectangle srcLeftRect = (Rectangle){
         .x = 0, 
@@ -257,8 +269,10 @@ void DrawMask(Texture2D leftSprite, Texture2D rightSprite, Vector2 origin, float
         .height = TEX_MASK_HEIGHT 
     };
 
+    float openedMaskDrift = mask->openedTime > 0.0f ? (GetTime() - mask->openedTime) : 0.0f;
+
     Rectangle destLeftRect = (Rectangle){
-        .x = origin.x,
+        .x = origin.x,    
         .y = origin.y,
         .width = halfDestWidth,
         .height = maskHeight
@@ -270,6 +284,61 @@ void DrawMask(Texture2D leftSprite, Texture2D rightSprite, Vector2 origin, float
         .width = halfDestWidth,
         .height = maskHeight
     };
+
+    // draw evil mask now
+    if(mask->isEvil)
+    {
+        // draw creeper behind the main mask
+        Texture2D evilMask = database.evilMask;
+
+        Rectangle evilDstLeft = (Rectangle) {
+            .x = origin.x, 
+            .y = origin.y,
+            .width = halfDestWidth,
+            .height = maskHeight
+        };
+
+        Rectangle evilDstRight = (Rectangle) {
+            .x = origin.x + halfDestWidth, 
+            .y = origin.y,
+            .width = halfDestWidth,
+            .height = maskHeight
+        };
+
+        // left half
+        DrawTexturePro(
+            evilMask,
+            srcLeftRect,
+            evilDstLeft,
+            (Vector2){0},
+            0.0f,
+            WHITE
+        );
+
+        // right half
+        DrawTexturePro(
+            evilMask,
+            srcRightRect,
+            evilDstRight,
+            (Vector2){0},
+            0.0f,
+            WHITE
+        );
+    }
+
+    // animations
+
+    // when opened, move towards left-bottom
+    destLeftRect.x -= openedMaskDrift * MASK_OPENING_SPEED;
+    destLeftRect.y += openedMaskDrift * MASK_OPENING_SPEED;
+
+    // when opened, move toward right-bottom
+    destRightRect.x += openedMaskDrift * MASK_OPENING_SPEED;
+    destRightRect.y += openedMaskDrift * MASK_OPENING_SPEED;
+
+    // opening animation changes origin
+    float leftOpeningOffset = 0;
+    float rightOpeningOffset = 0;
 
     // left half
     DrawTexturePro(
@@ -290,11 +359,7 @@ void DrawMask(Texture2D leftSprite, Texture2D rightSprite, Vector2 origin, float
         0.0f,
         WHITE
     );
-
-    // DrawRectangleLines(destLeftRect.x, destLeftRect.y, destLeftRect.width, destLeftRect.height, RED);
-    // DrawRectangleLines(destRightRect.x, destRightRect.y, destRightRect.width, destRightRect.height, GREEN);
 }
-
 
 
 void DrawNewMaskScene(GameContext *gameCtx)
@@ -305,21 +370,8 @@ void DrawNewMaskScene(GameContext *gameCtx)
         MaskInstance *mask = &round->masks[i];
         Vector2 *maskOrigin = &round->maskOrigins[i];
 
-        // draw masks
-        if(mask->isEvil){
-            // draw creeper behind mask
-            DrawMask( 
-                database.evilMask, 
-                database.evilMask, 
-                *maskOrigin, 
-                config.finalMaskWidth,
-                config.finalMaskHeight
-            );
-        }
-
         DrawMask( 
-            database.maskTypes[mask->leftId],
-            database.maskTypes[mask->rightId], 
+            mask,
             *maskOrigin, 
             config.finalMaskWidth,
             config.finalMaskHeight
@@ -360,8 +412,20 @@ void DrawNewMaskScene(GameContext *gameCtx)
             .width = timeRectWidth,
             .height = timeRectHeight
         };
+
+        
+        // round timer
+        static float timeValue;
+        
+        // stop updating when the timer stops
+        if(IsTimerRunning(&round->roundTimer)){
+            timeValue = TimerTimeLeft(&round->roundTimer);
+        }
+
         //DrawRectangleLinesEx(timeRect, 2, GREEN);
-        DrawTextCentered(timeRect, TIME_FONT_SIZE, WHITE, TextFormat("%d", round->curTime));
+        DrawTextCentered(timeRect, TIME_FONT_SIZE, WHITE, 
+            TextFormat("%.0f", timeValue )
+        );
 
         // score
         float scoreRectWidht = SCREEN_WIDTH / 4;
@@ -377,6 +441,9 @@ void DrawNewMaskScene(GameContext *gameCtx)
     }
 }
 
+// --------------------------------------------------------------------------------------------------
+// INPUT
+// --------------------------------------------------------------------------------------------------
 
 void CheckNewMaskSceneMouseCollisions(GameContext *gameCtx)
 {
@@ -418,5 +485,119 @@ void CheckNewMaskSceneMouseCollisions(GameContext *gameCtx)
                 }
             }
         }
+    }
+}
+
+// --------------------------------------------------------------------------------------------------
+// UPDATE
+// --------------------------------------------------------------------------------------------------
+
+static Timer checkingStateTimer = (Timer){.endTime = 0, .isRunning = false};
+static Timer damageStateTimer = (Timer){.endTime = 0, .isRunning = false};
+
+static void AddScore(GameContext *ctx)
+{
+    RoundContext *round = &ctx->roundCtx;
+    MaskInstance *masks = round->masks;
+    int maskCount = round->totalMaskCount;
+
+    int maskMultiplier = 1;
+    
+    for(int i = 0; i < maskCount; i++){
+        MaskInstance *mask = &masks[i];
+        if( mask->isEvil && mask->isNailed ) maskMultiplier *= 2; // quadratic for every mask
+    }
+
+    // normalize difference between round duration and time taken
+    int roundDuration = round->roundDuration;
+    int secondstaken = round->secondsTaken;
+
+    int timeDifferencePercent = 0;
+    if (roundDuration > 0) {
+        timeDifferencePercent = ((float)( roundDuration - secondstaken) / (float)roundDuration) * 100.0f;
+        if (timeDifferencePercent < 0) timeDifferencePercent = 0;
+        if (timeDifferencePercent > 100) timeDifferencePercent = 100;
+    }
+
+    int scoreBonus = timeDifferencePercent * maskMultiplier;
+
+    ctx->score += scoreBonus;
+}
+
+static void DealDamage(GameContext *ctx)
+{
+    MaskInstance *masks = ctx->roundCtx.masks;
+    int maskCount = ctx->roundCtx.totalMaskCount;
+    int damage = 0;
+
+    for(int i = 0; i < maskCount; i++){
+        MaskInstance *mask = &masks[i];
+        if( mask->isEvil && !mask->isNailed ) damage++;
+        if(damage >= ctx->health) damage = ctx->health;
+    }
+
+    ctx->health -= damage;
+}
+
+static void OpenMasks(RoundContext *round)
+{
+    MaskInstance *masks = round->masks;
+    int maskCount = round->totalMaskCount;
+
+    // register which masks have not been nailed
+    for(int i = 0; i < maskCount; i++)
+    {
+        // open masks that are not nailed
+        if(!masks[i].isNailed){
+
+            // value that controls mask opening animation
+            masks[i].openedTime = GetTime();
+        }
+    }
+}
+
+static void StopRound(GameContext *ctx)
+{
+    RoundContext* round = &ctx->roundCtx;
+
+    // register seconds taken during the round for calculating the score
+    int secondsTaken = (int)(round->roundTimer.endTime - TimerTimeLeft(&round->roundTimer));
+    if(secondsTaken <= 0) secondsTaken = 0;
+    round->secondsTaken = secondsTaken;
+}
+
+void UpdateNewMaskScene(GameContext *ctx)
+{
+    RoundContext* round = &ctx->roundCtx;
+    switch(round->roundState){      
+        case CHOOSE_NEW_MASK:
+            round->roundState = NAILING;  
+        case NAILING: 
+            CheckNewMaskSceneMouseCollisions(ctx);
+            if( ( TimerTimeLeft(&round->roundTimer) <= 0)
+                || round->nails == 0
+            ){
+                StopRound(ctx);
+                StopTimer(&round->roundTimer);
+
+                round->roundState = CHECKING;
+                StartTimer(&checkingStateTimer, 1);
+            }
+            break;
+        case CHECKING:
+            if(IsTimerElapsed(&checkingStateTimer) && IsTimerRunning(&checkingStateTimer)){
+                StopTimer(&checkingStateTimer);
+
+                OpenMasks(round);
+
+                round->roundState = DAMAGE;
+                StartTimer(&damageStateTimer, 1);
+            }
+        case DAMAGE:
+            if(IsTimerElapsed(&damageStateTimer) && IsTimerRunning(&damageStateTimer)){
+                StopTimer(&damageStateTimer);
+                DealDamage(ctx);
+                AddScore(ctx);
+            }
     }
 }

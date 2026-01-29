@@ -22,7 +22,7 @@ int main(void)
 
     GameContext gameContext = {0};
     gameContext.health = 3;
-    gameContext.score = 9999;
+    gameContext.score = 0;
 
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "ggj2026 - project death mask");
     database = CreateDatabase(); // must be called after initializing the window
@@ -52,20 +52,18 @@ int main(void)
             }
         }
 
-        // Check Input
-        //----------------------------------------------------------------------------------
         switch(currentScene){
             case TITLE:
+                //LoadTitleScene();
                 break;
             case NEW_MASK:
-                CheckNewMaskSceneMouseCollisions(&gameContext);
+                UpdateNewMaskScene(&gameContext);
                 break;
             case GAMEPLAY:
                 break;
             case SCORE:
                 break;
         }
-
 
         // Draw
         //----------------------------------------------------------------------------------

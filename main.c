@@ -2,8 +2,14 @@
 
 Database database;
 Config config;
-Scene currentScene;
-Scene nextScene;
+
+Scene currentScene = NO_SCENE;
+Scene nextScene = NO_SCENE;
+
+void SetNextScene(Scene scene)
+{
+    nextScene = scene;
+}
 
 //------------------------------------------------------------------------------------
 // Program main entry point
@@ -18,50 +24,45 @@ int main(void)
 
     Color bgColor = (struct Color){ 0, 0, 0, 255 };
 
-    nextScene = NEW_MASK;
-
     GameContext gameContext = {0};
-    gameContext.health = 3;
-    gameContext.score = 0;
 
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "ggj2026 - project death mask");
     database = CreateDatabase(); // must be called after initializing the window
     config = CreateConfig();
 
     SetTargetFPS(targetFPS);               // Set our game to run at 60 frames-per-second
+
+    SetNextScene(NEXT_ROUND);
     //--------------------------------------------------------------------------------------
 
     // Main game loop
     while (!WindowShouldClose())    // Detect window close button or ESC key
     {
-        // Update
+        //scene change
         if(currentScene != nextScene){
             switch(nextScene){
                 case TITLE:
                     //LoadTitleScene();
                     break;
-                case NEW_MASK:
-                    LoadNewMaskScene(1, &gameContext);
-                    currentScene = nextScene;
+                case NEXT_ROUND:
+                    LoadNextRoundScene(&gameContext);
                     break;
                 case GAMEPLAY:
-                    LoadGameplayScene();
-                    break;
-                case SCORE:
+                    LoadGameplayScene(&gameContext);
                     break;
             }
+            currentScene = nextScene;
         }
 
+        // update
         switch(currentScene){
             case TITLE:
-                //LoadTitleScene();
                 break;
-            case NEW_MASK:
-                UpdateNewMaskScene(&gameContext);
+            case NEXT_ROUND:
+                UpdateNextRoundScene(&gameContext);
                 break;
             case GAMEPLAY:
-                break;
-            case SCORE:
+                UpdateGameplayScene(&gameContext);
                 break;
         }
 
@@ -74,25 +75,13 @@ int main(void)
             switch(currentScene){
                 case TITLE:
                     break;
-                case NEW_MASK:
-                    DrawNewMaskScene(&gameContext);
+                case NEXT_ROUND:
+                    DrawNextRoundScene(&gameContext);
                     break;
                 case GAMEPLAY:
-                    break;
-                case SCORE:
+                    DrawGameplayScene(&gameContext);
                     break;
             }
-
-            // draw frame and timeframe values
-            // DrawText("time:", 3, 0, 20, bgColor);
-            // DrawText( TextFormat("%.3f", GetTime()), 120, 0, 20, bgColor);
-
-            // // frame time (delta time) is an inverse of fps
-            // DrawText("time frame:", 3, 20, 20, bgColor);
-            // DrawText( TextFormat("%.9f", GetFrameTime()), 120, 20, 20, bgColor);
-
-            // DrawText("FPS:", 3, 40, 20, bgColor);
-            // DrawFPS(120, 40);
 
         EndDrawing();
         //----------------------------------------------------------------------------------

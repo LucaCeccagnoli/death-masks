@@ -8,31 +8,33 @@
 
 #include "raylib.h"
 
-#define SCREEN_WIDTH 800 * 1.5
-#define SCREEN_HEIGHT 450 * 1.5
+#define SCREEN_WIDTH 800 * 1.2
+#define SCREEN_HEIGHT 450 * 1.2
 #define MASK_SCALE 2 // needs to be an integer to avoid scaling artifacts
 #define ICON_SCALE 2
 #define MASK_PADDING_FACTOR 0.005
 #define HEALTH_ICON_PADDING 6
 #define NAIL_ICON_PADDING 4
 
-#define MASK_OPENING_SPEED 200
+#define MASK_OPENING_SPEED 500
 
 #define TIME_FONT_SIZE 40
 
 
 typedef enum {
-    TITLE = 0,
-    NEW_MASK = 1,
-    GAMEPLAY = 2,
-    SCORE = 3
+    NO_SCENE,
+    TITLE,
+    GAMEPLAY,
+    NEXT_ROUND,
+    GAME_OVER
 } Scene;
 
 enum {
     // gameplay
     MASK_TYPE_COUNT = 4,
     MAX_EVIL_MASKS = 4,
-    MAX_TOTAL_MASKS = 16,
+    MAX_TOTAL_MASKS = 14,
+    MAX_ROUNDS = 20,
 
     // drawing
     TEX_MASK_WIDTH = 32,
@@ -49,6 +51,7 @@ typedef struct {
 typedef struct {
     Texture2D maskTypes[MASK_TYPE_COUNT];
     Texture2D evilMask;
+    Texture2D hiddenMask;
     IconData icons;
 } Database;
 
@@ -69,6 +72,10 @@ typedef struct {
 Config CreateConfig();
 
 // game objects
+typedef struct {
+    int leftId;
+    int rightId;
+} MaskId;
 
 typedef struct {
     // logic fields
@@ -87,10 +94,9 @@ typedef struct {
 } Timer;
 
 typedef enum {
-    CHOOSE_NEW_MASK,
-    NAILING,
-    CHECKING,
-    DAMAGE,
+    ROUND_STATE_NAIL_MASKS,
+    ROUND_STATE_OPEN_MASKS,
+    ROUND_STATE_ROUND_END
 } RoundState;
 
 typedef struct {
@@ -112,25 +118,46 @@ typedef struct {
     int health;
     int roundsWon;
     int score;
+    MaskId evilMaskQueue[MAX_EVIL_MASKS];
     RoundContext roundCtx;
 } GameContext;
+
+typedef struct {
+    int evilMaskCount;
+    int nails;
+    int duration;
+    int totalMaskCount;
+} RoundConfig;
 
 extern Database database;
 extern Config config;
 extern const bool maskLayoutTable[MAX_TOTAL_MASKS][5][5];
+extern const RoundConfig roundTable[MAX_ROUNDS];
 
-void LoadTitleScene();
-void LoadNewMaskScene(int level, GameContext *gameCtx);
-void LoadGameplayScene();
-void LoadScoreScene();
+void SetNextScene(Scene scene);
 
-void CheckNewMaskSceneMouseCollisions(GameContext *gameCtx);
+void LoadNextRoundScene(GameContext *gameCtx);
+void DrawNextRoundScene(GameContext *gameCtx);
+void UpdateNextRoundScene(GameContext *gameCtx);
 
-void UpdateNewMaskScene(GameContext *ctx);
-void DrawNewMaskScene(GameContext *gameCtx);
+void LoadGameplayScene(GameContext *gameCtx);
+void UpdateGameplayScene(GameContext *ctx);
+void CheckGameplaySceneMouseCollision(GameContext *gameCtx);
+void DrawGameplayScene(GameContext *gameCtx);
 
 void DrawTextCentered(const Rectangle bounds, int fontSize, Color color, const char *text);
 void DrawTextRight(const Rectangle bounds, int fontSize, Color color, const char *text);
+
+// masks
+bool MaskIdEquals(const MaskId *a, const MaskId *b);
+Rectangle GetMaskBounds(Vector2 *maskOrigin);
+void DrawEvilMask(MaskInstance *mask, Vector2 origin, float maskWidth, float maskHeight);
+void DrawMask(MaskInstance *mask, Vector2 origin, float maskWidth, float maskHeight);
+bool IsMaskInstanceValid(MaskInstance *mask, MaskInstance *maskArray, int maskCount, int maskIndex);
+
+// icons
+void DrawIcon(Texture2D sprite, Vector2 origin, float scale);
+
 
 // timer
 Timer CreateTimer();

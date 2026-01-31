@@ -29,14 +29,16 @@ double TimerTimeLeft(Timer *timer)
 }
 
 /**
- * Returns true if the timer has fully elapsed and is active, otherwise false.
- * If ended succesfully, sets active to false.
+ * Returns true if the timer has no elapsedTime left
  */
 bool IsTimerElapsed(Timer *timer)
 {
     return TimerTimeLeft(timer) <= 0;
 }
 
+/**
+ * Returns true if the timer state is set to running
+ */
 bool IsTimerRunning(Timer *timer)
 {
     return timer->isRunning;

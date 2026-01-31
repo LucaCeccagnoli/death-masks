@@ -9,9 +9,10 @@ Database CreateDatabase()
             LoadTexture("./assets/mask1.png"),
             LoadTexture("./assets/mask2.png"),
             LoadTexture("./assets/mask3.png"),
-            LoadTexture("./assets/mask4.png"),
+            LoadTexture("./assets/mask4.png")
         },
         .evilMask = LoadTexture("./assets/maskEvil.png"),
+        .hiddenMask = LoadTexture("./assets/mask_hidden.png"),
         .icons = (IconData){
             .healthIcon = LoadTexture("./assets/health_icon.png"),
             .nailIcon = LoadTexture("./assets/nail_icon.png"),

@@ -195,7 +195,7 @@ static void InitNewGame(GameContext *gameCtx)
         gameCtx->evilMaskQueue[i] = (MaskId){.leftId = -1, .rightId = -1};
         previousMaskQueue[i] = (MaskId){.leftId = -1, .rightId = -1};
     }
-    gameCtx->health = 3;
+    gameCtx->health = 1;
     gameCtx->score = 0;
 }
 
@@ -237,7 +237,7 @@ void UpdateNextRoundScene(GameContext *gameCtx)
 // --------------------------------------------------------------------------------------------------
 // DRAWING
 // --------------------------------------------------------------------------------------------------
-static void DrawQueueMask(Texture2D leftSprite, Texture2D rightSprite, Vector2 origin, int maskWidth, int maskHeight)
+void DrawQueueMask(Texture2D leftSprite, Texture2D rightSprite, Vector2 origin, int maskWidth, int maskHeight)
 {        
         int halfSourceWidth = (TEX_MASK_WIDTH / 2) - 1;
         int halfDestWidth = maskWidth / 2;

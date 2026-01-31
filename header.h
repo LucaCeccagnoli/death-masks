@@ -26,7 +26,7 @@ typedef enum {
     TITLE,
     GAMEPLAY,
     NEXT_ROUND,
-    GAME_OVER
+    CLOSE_GAME
 } Scene;
 
 enum {
@@ -96,7 +96,8 @@ typedef struct {
 typedef enum {
     ROUND_STATE_NAIL_MASKS,
     ROUND_STATE_OPEN_MASKS,
-    ROUND_STATE_ROUND_END
+    ROUND_STATE_GAME_OVER,
+    ROUND_STATE_ROUND_END,
 } RoundState;
 
 typedef struct {
@@ -136,6 +137,10 @@ extern const RoundConfig roundTable[MAX_ROUNDS];
 
 void SetNextScene(Scene scene);
 
+void LoadTitleScene(void);
+void UpdateTitleScene(void);
+void DrawTitleScene(void);
+
 void LoadNextRoundScene(GameContext *gameCtx);
 void DrawNextRoundScene(GameContext *gameCtx);
 void UpdateNextRoundScene(GameContext *gameCtx);
@@ -153,6 +158,7 @@ bool MaskIdEquals(const MaskId *a, const MaskId *b);
 Rectangle GetMaskBounds(Vector2 *maskOrigin);
 void DrawEvilMask(MaskInstance *mask, Vector2 origin, float maskWidth, float maskHeight);
 void DrawMask(MaskInstance *mask, Vector2 origin, float maskWidth, float maskHeight);
+void DrawQueueMask(Texture2D leftSprite, Texture2D rightSprite, Vector2 origin, int maskWidth, int maskHeight);
 bool IsMaskInstanceValid(MaskInstance *mask, MaskInstance *maskArray, int maskCount, int maskIndex);
 
 // icons

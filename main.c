@@ -5,6 +5,7 @@ Config config;
 
 Scene currentScene = NO_SCENE;
 Scene nextScene = NO_SCENE;
+bool closeGame = false;
 
 void SetNextScene(Scene scene)
 {
@@ -32,23 +33,26 @@ int main(void)
 
     SetTargetFPS(targetFPS);               // Set our game to run at 60 frames-per-second
 
-    SetNextScene(NEXT_ROUND);
+    SetNextScene(TITLE);
     //--------------------------------------------------------------------------------------
 
     // Main game loop
-    while (!WindowShouldClose())    // Detect window close button or ESC key
+    while (!WindowShouldClose() && !closeGame)    // Detect window close button or ESC key
     {
         //scene change
         if(currentScene != nextScene){
             switch(nextScene){
                 case TITLE:
-                    //LoadTitleScene();
+                    LoadTitleScene();
                     break;
                 case NEXT_ROUND:
                     LoadNextRoundScene(&gameContext);
                     break;
                 case GAMEPLAY:
                     LoadGameplayScene(&gameContext);
+                    break;
+                case CLOSE_GAME:
+                    closeGame = true;
                     break;
             }
             currentScene = nextScene;
@@ -57,6 +61,7 @@ int main(void)
         // update
         switch(currentScene){
             case TITLE:
+                UpdateTitleScene();
                 break;
             case NEXT_ROUND:
                 UpdateNextRoundScene(&gameContext);
@@ -74,6 +79,7 @@ int main(void)
 
             switch(currentScene){
                 case TITLE:
+                    DrawTitleScene();
                     break;
                 case NEXT_ROUND:
                     DrawNextRoundScene(&gameContext);

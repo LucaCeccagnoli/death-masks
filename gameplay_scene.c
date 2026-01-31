@@ -1,10 +1,29 @@
 #include "header.h"
 
+typedef enum {
+    HIDDEN,
+    ENABLED,
+    HOVERED,
+    PRESSED,
+    DISABLED
+} ButtonState;
+
+typedef struct {
+    Rectangle skipButtonBox;
+    ButtonState skipButtonState;
+
+    Rectangle playAgainbutton;
+    ButtonState playAgainButtonState;
+
+    Rectangle mainMenuButton;
+    ButtonState mainMenuButtonState;
+} GameplayUiContext;
+static GameplayUiContext uiCtx;
+
 static Timer timeBeforeOpeningMasks;
 static Timer timeBeforeScoreCalculation;
 static Timer timeBeforeDealingDamage;
 static Timer timeBeforeRoundEnd;
-
 static Timer damageAnimationTimer;
 
 static void PrintRoundMasks(RoundContext *round)
@@ -135,6 +154,37 @@ static void ResetAllTimers(void)
 
 void LoadGameplayScene(GameContext *gameCtx)
 {
+    uiCtx = (GameplayUiContext){
+        .skipButtonState = ENABLED,
+        .mainMenuButtonState = HIDDEN,
+        .playAgainButtonState = HIDDEN
+    };
+    
+    int buttonWidth = config.finalIconWidth;
+    int buttonHeight = config.finalIconHeight;
+    int buttonPadding = buttonWidth / 2;
+
+    uiCtx.skipButtonBox = (Rectangle){
+        .x = SCREEN_WIDTH - config.uiRightPadding * 2 - buttonWidth,
+        .y = SCREEN_HEIGHT - config.uiBottomPadding * 4 - config.finalMaskHeight,
+        .width = buttonWidth,
+        .height = buttonHeight
+    };
+
+    uiCtx.playAgainbutton = (Rectangle){
+        .x = SCREEN_WIDTH / 4 - buttonWidth * 1.5f,
+        .y = SCREEN_HEIGHT / 2,
+        .width = buttonWidth * 3,
+        .height = buttonHeight * 2
+    };
+
+    uiCtx.mainMenuButton = (Rectangle){
+        .x = SCREEN_WIDTH * 0.75f - buttonWidth * 1.5f,
+        .y = SCREEN_HEIGHT / 2,
+        .width = buttonWidth * 3,
+        .height = buttonHeight * 2
+    }; 
+
     ResetAllTimers();
 
     RoundContext *round = &gameCtx->roundCtx; 
@@ -165,6 +215,22 @@ Rectangle GetMaskBounds(Vector2 *maskOrigin)
 void DrawGameplayScene(GameContext *gameCtx)
 {
     RoundContext *round = &gameCtx->roundCtx;
+
+    switch(uiCtx.skipButtonState){
+        case ENABLED:
+            DrawRectangleRoundedLines( uiCtx.skipButtonBox, 0.2f, 4, WHITE );
+            DrawTextCentered(uiCtx.skipButtonBox, 20, WHITE, "SKIP");
+            break;
+        case HOVERED:
+            DrawRectangleRoundedLines( uiCtx.skipButtonBox, 0.2f, 4, RED );
+            DrawTextCentered(uiCtx.skipButtonBox, 20, RED, "SKIP");
+            break;
+        case PRESSED:
+            break;
+        case DISABLED:
+            break;
+    }
+
 
     for(int i = 0; i < round->totalMaskCount; i++){
         MaskInstance *mask = &round->masks[i];
@@ -240,8 +306,80 @@ void DrawGameplayScene(GameContext *gameCtx)
 
         // damage animation
         if(!IsTimerElapsed(&damageAnimationTimer)){
-            Color damageColor = (Color){.r = 255, .g = 0, .b = 0, .a = 50 };
+            Color damageColor = (Color){.r = 200, .g = 0, .b = 0, .a = 100 };
             DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, damageColor);
+        }
+    }
+
+    // show game over screen
+    if(IsTimerElapsed(&damageAnimationTimer) && IsTimerRunning(&damageAnimationTimer)  && gameCtx->health <= 0 ){
+        Color damageColor = (Color){.r = 200, .g = 0, .b = 0, .a = 150 };
+        DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, damageColor);
+
+        if(round->roundState == ROUND_STATE_GAME_OVER){
+
+            Rectangle gameOverTextBox = (Rectangle){
+                .x = SCREEN_WIDTH/2 - SCREEN_WIDTH/8,
+                .y = SCREEN_HEIGHT/2 - SCREEN_HEIGHT/4,
+                .width = SCREEN_WIDTH/4,
+                .height = 0  
+            };
+
+            Rectangle scoreTextBox = (Rectangle){
+                .x = SCREEN_WIDTH/2 - SCREEN_WIDTH/8,
+                .y = SCREEN_HEIGHT/2 - SCREEN_HEIGHT/4 + SCREEN_WIDTH/16,
+                .width = SCREEN_WIDTH/4,
+                .height = 0  
+            };
+
+            DrawTextCentered(gameOverTextBox, 50, BLACK, "GAME OVER");
+            DrawTextCentered(scoreTextBox, 30, BLACK, TextFormat("final score: %d", gameCtx->score));
+
+            switch(uiCtx.playAgainButtonState){
+                case ENABLED:
+                    DrawRectangleRoundedLinesEx(uiCtx.playAgainbutton, 0.2f, 4, 3, BLACK);
+                    break;
+                case HOVERED:
+                    DrawRectangleRoundedLinesEx(uiCtx.playAgainbutton, 0.2f, 4, 3, WHITE);
+                    break;
+            }
+
+            switch(uiCtx.mainMenuButtonState){
+                case ENABLED:
+                    DrawRectangleRoundedLinesEx(uiCtx.mainMenuButton, 0.2f, 4, 3, BLACK);
+                    break;
+                case HOVERED:
+                    DrawRectangleRoundedLinesEx(uiCtx.mainMenuButton, 0.2f, 4, 3, WHITE);
+                    break;
+            }
+
+            DrawTextCentered((Rectangle){
+                uiCtx.playAgainbutton.x,
+                uiCtx.playAgainbutton.y - 15,
+                uiCtx.playAgainbutton.width,
+                uiCtx.playAgainbutton.height
+            }, 30, BLACK, "PLAY");
+
+            DrawTextCentered( (Rectangle){
+                uiCtx.playAgainbutton.x,
+                uiCtx.playAgainbutton.y + 15,
+                uiCtx.playAgainbutton.width,
+                uiCtx.playAgainbutton.height
+            }, 30, BLACK, "AGAIN");
+            
+            DrawTextCentered((Rectangle){
+                uiCtx.mainMenuButton.x,
+                uiCtx.mainMenuButton.y - 15,
+                uiCtx.mainMenuButton.width,
+                uiCtx.mainMenuButton.height
+            }, 30, BLACK, "MAIN");
+
+            DrawTextCentered((Rectangle){
+                uiCtx.mainMenuButton.x,
+                uiCtx.mainMenuButton.y + 15,
+                uiCtx.mainMenuButton.width,
+                uiCtx.mainMenuButton.height
+            }, 30, BLACK, "MENU");
         }
     }
 }
@@ -255,42 +393,75 @@ void CheckGameplaySceneMouseCollision(GameContext *gameCtx)
     RoundContext *round = &gameCtx->roundCtx;
     Vector2 mousePosition = GetMousePosition();
 
-    for(int i = 0; i < round->totalMaskCount; i++)
-    {
-        MaskInstance *mask = &round->masks[i];
-        Vector2 *maskOrigin = &round->maskOrigins[i];
-        Rectangle maskBounds = GetMaskBounds(maskOrigin);
+    bool mouseClicked = IsMouseButtonReleased(MOUSE_BUTTON_LEFT); 
 
-        bool mouseOver = CheckCollisionPointRec(mousePosition, maskBounds); 
-        bool mouseClicked = IsMouseButtonReleased(MOUSE_BUTTON_LEFT); 
+    switch(round->roundState){
+        // enable masks and skip button input only in the mask nailing state
+        case ROUND_STATE_NAIL_MASKS:
 
-        // hovering over a mask
-        if(mouseOver){
-            DrawRectangleRoundedLines( maskBounds, 0.2f, 4, WHITE );
-
-            // clicking a mask
-            if( mouseClicked)
+            for(int i = 0; i < round->totalMaskCount; i++)
             {
-                // if mask is not nailed
-                if(mask->isNailed == false){
-                    // try to nail the mask
-                    if(round->nails > 0){
-                        round->nails--;
-                        mask->isNailed = true;
+                MaskInstance *mask = &round->masks[i];
+                Vector2 *maskOrigin = &round->maskOrigins[i];
+                Rectangle maskBounds = GetMaskBounds(maskOrigin);
 
-                        // play sound
+                bool mouseOver = CheckCollisionPointRec(mousePosition, maskBounds); 
+
+                // hovering over a mask
+                if(mouseOver){
+                    DrawRectangleRoundedLines( maskBounds, 0.2f, 4, WHITE );
+
+                    // clicking a mask
+                    if( mouseClicked)
+                    {
+                        // if mask is not nailed
+                        if(mask->isNailed == false){
+                            // try to nail the mask
+                            if(round->nails > 0){
+                                round->nails--;
+                                mask->isNailed = true;
+
+                                // play sound
+                            }
+                        // if mask is nailed
+                        } else {
+                            // take the nail back
+                            round->nails++;
+                            mask->isNailed = false;
+
+                            // play sound
+                        }
                     }
-                // if mask is nailed
-                } else {
-                    // take the nail back
-                    round->nails++;
-                    mask->isNailed = false;
-
-                    // play sound
                 }
             }
-        }
+
+            uiCtx.skipButtonState = CheckCollisionPointRec(mousePosition, uiCtx.skipButtonBox)
+            ? HOVERED
+            : ENABLED;
+            
+            if(uiCtx.skipButtonState == HOVERED && mouseClicked){
+                uiCtx.skipButtonState = PRESSED;
+            }
+            break;
+        case ROUND_STATE_GAME_OVER:
+            uiCtx.playAgainButtonState = CheckCollisionPointRec(mousePosition, uiCtx.playAgainbutton)
+                ? HOVERED
+                : ENABLED; 
+
+            uiCtx.mainMenuButtonState = CheckCollisionPointRec(mousePosition, uiCtx.mainMenuButton)
+                ? HOVERED
+                : ENABLED; 
+
+            if(uiCtx.playAgainButtonState == HOVERED && mouseClicked){
+                gameCtx->roundsWon = 0;
+                SetNextScene(NEXT_ROUND);
+            }
+            if(uiCtx.mainMenuButtonState == HOVERED && mouseClicked){
+                gameCtx->roundsWon = 0;
+                SetNextScene(TITLE);
+            }
     }
+
 }
 
 // --------------------------------------------------------------------------------------------------
@@ -377,7 +548,9 @@ void UpdateGameplayScene(GameContext *ctx)
 
             if( ( TimerTimeLeft(&round->roundTimer) <= 0)
                 || round->nails == 0
+                || uiCtx.skipButtonState == PRESSED
             ){
+                uiCtx.skipButtonState == PRESSED;
                 StopRound(ctx);
                 StopTimer(&round->roundTimer);
 
@@ -415,27 +588,35 @@ void UpdateGameplayScene(GameContext *ctx)
 
             if( IsTimerElapsed(&timeBeforeDealingDamage) && IsTimerRunning(&timeBeforeDealingDamage)){
                 StopTimer(&timeBeforeDealingDamage);
-                StartTimer(&damageAnimationTimer, 0.1f);   // set damage animation trigger
                 
                 ctx->health -= GetRoundDamage(ctx);
+
+                StartTimer(&damageAnimationTimer, 0.15f);   // set damage animation trigger
+
+                if(ctx->health <= 0){
+                    StartTimer( &timeBeforeRoundEnd, 0.15f); // ends round as soon as damage animation stops playing
+                }
+
                 TraceLog(LOG_INFO, "damage taken: %d, new hp: %d", GetRoundDamage(ctx), ctx->health);
             }
 
             if( IsTimerElapsed(&timeBeforeRoundEnd) && IsTimerRunning(&timeBeforeRoundEnd)){
                 StopTimer(&timeBeforeRoundEnd);
                 
-                round->roundState = ROUND_STATE_ROUND_END;
+                if(ctx->health > 0){
+                    round->roundState = ROUND_STATE_ROUND_END;
+                } else {
+                    round->roundState = ROUND_STATE_GAME_OVER;
+                }
             }
             break;
 
         case ROUND_STATE_ROUND_END:
-            if(ctx->health <= 0){
-                SetNextScene(GAME_OVER);
-            } else {
-                ctx->roundsWon++;
-                SetNextScene(NEXT_ROUND);
-            }
+            ctx->roundsWon++;
+            SetNextScene(NEXT_ROUND);                
             break;
-
+        case ROUND_STATE_GAME_OVER:
+            CheckGameplaySceneMouseCollision(ctx);
+            break;
     }
 }

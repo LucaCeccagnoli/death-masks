@@ -17,7 +17,10 @@ typedef struct {
 
     Rectangle mainMenuButton;
     ButtonState mainMenuButtonState;
+
+    Rectangle maskLayoutBox;
 } GameplayUiContext;
+
 static GameplayUiContext uiCtx;
 
 static Timer timeBeforeOpeningMasks;
@@ -82,66 +85,56 @@ static void ComputeMaskOrigins(Vector2 *origins, int count, float maskWidth, flo
 {
     assert(0 <= count);
     assert(MAX_TOTAL_MASKS >= count);
-    if (count < 1 || count > MAX_TOTAL_MASKS) return; // safety
+    if (count < 1 || count > MAX_TOTAL_MASKS) return;
 
-    // Get the layout matrix for this count
     const bool (*matrix)[5] = maskLayoutTable[count - 1];
 
-    // Calculate padding in pixels
-    float padX = MASK_PADDING_FACTOR * SCREEN_WIDTH;
-    float padY = MASK_PADDING_FACTOR * SCREEN_HEIGHT;
+    const int GRID_SIZE = 5;
 
-    // First, collect all "true" cells
-    Vector2 cellPositions[25]; // max 25
+    float aspect = (float)SCREEN_WIDTH * 2 / (float)SCREEN_HEIGHT;
+
+    float basePad = MASK_PADDING_FACTOR * SCREEN_HEIGHT;
+    float padX = basePad * aspect; // wider spacing
+    float padY = basePad;
+
+    // Logical grid size (N masks, N-1 paddings)
+    float gridWidth  = GRID_SIZE * maskWidth  + (GRID_SIZE - 1) * padX;
+    float gridHeight = GRID_SIZE * maskHeight + (GRID_SIZE - 1) * padY;
+
+    // Top-left origin of cell [0][0]
+    float startX = SCREEN_WIDTH  * 0.5f - gridWidth  * 0.5f;
+    float startY = SCREEN_HEIGHT * 0.5f - gridHeight * 0.5f;
+
     int cellCount = 0;
 
-    for (int row = 0; row < 5; row++)
+    for (int row = 0; row < GRID_SIZE; row++)
     {
-        for (int col = 0; col < 5; col++)
+        for (int col = 0; col < GRID_SIZE; col++)
         {
             if (matrix[row][col])
             {
-                cellPositions[cellCount].x = col * (maskWidth  + padX);
-                cellPositions[cellCount].y = row * (maskHeight + padY);
+                origins[cellCount].x = startX + col * (maskWidth  + padX);
+                origins[cellCount].y = startY + row * (maskHeight + padY);
                 cellCount++;
             }
         }
     }
 
-    // Compute bounding box of active cells
-    if (cellCount != count) {
-        TraceLog(LOG_ERROR, "layout matrix does not contain the same number of cells as the generated masks. Check that the matrix has number of 1's equal to its count (index + 1)");
-        abort(); // safety check
-    }
-
-    float layoutWidth  = 0;
-    float layoutHeight = 0;
-
-    // Find max extents
-    for (int i = 0; i < cellCount; i++)
+    if (cellCount != count)
     {
-        float xMax = cellPositions[i].x + maskWidth;
-        float yMax = cellPositions[i].y + maskHeight;
-        if (xMax > layoutWidth) layoutWidth = xMax;
-        if (yMax > layoutHeight) layoutHeight = yMax;
+        TraceLog(LOG_ERROR,
+            "layout matrix does not contain the same number of cells as the generated masks");
+        abort();
     }
 
-    // Screen center
-    float centerX = SCREEN_WIDTH / 2.0f;
-    float centerY = SCREEN_HEIGHT / 2.0f;
-
-
-    // Offset to center layout
-    float offsetX = centerX - layoutWidth / 2.0f;
-    float offsetY = centerY - layoutHeight / 2.0f;
-
-    // Populate origins
-    for (int i = 0; i < cellCount; i++)
-    {
-        origins[i].x = cellPositions[i].x + offsetX;
-        origins[i].y = cellPositions[i].y + offsetY;
-    }
+    uiCtx.maskLayoutBox= (Rectangle){
+        startX,
+        startY,
+        gridWidth,
+        gridHeight
+    };
 }
+
 
 static void ResetAllTimers(void)
 {
@@ -164,13 +157,6 @@ void LoadGameplayScene(GameContext *gameCtx)
     int buttonHeight = config.finalIconHeight;
     int buttonPadding = buttonWidth / 2;
 
-    uiCtx.skipButtonBox = (Rectangle){
-        .x = SCREEN_WIDTH - config.uiRightPadding * 2 - buttonWidth,
-        .y = SCREEN_HEIGHT - config.uiBottomPadding * 4 - config.finalMaskHeight,
-        .width = buttonWidth,
-        .height = buttonHeight
-    };
-
     uiCtx.playAgainbutton = (Rectangle){
         .x = SCREEN_WIDTH / 4 - buttonWidth * 1.5f,
         .y = SCREEN_HEIGHT / 2,
@@ -191,6 +177,16 @@ void LoadGameplayScene(GameContext *gameCtx)
 
     ValidateRoundContext(round);    
     ComputeMaskOrigins(round->maskOrigins, round->totalMaskCount, config.finalMaskWidth, config.finalMaskHeight);
+
+    uiCtx.skipButtonBox = (Rectangle){
+        .x = uiCtx.maskLayoutBox.x + uiCtx.maskLayoutBox.width / 2 
+                + ( SCREEN_WIDTH - ( uiCtx.maskLayoutBox.x + uiCtx.maskLayoutBox.width / 2 ) ) / 2
+                + buttonWidth / 2
+        ,
+        .y = uiCtx.maskLayoutBox.y + uiCtx.maskLayoutBox.height - buttonHeight * 1.5f,
+        .width = buttonWidth * 1.5f,
+        .height = buttonHeight * 1.5f
+    };
 
     // start the round
     StartTimer(&round->roundTimer, round->roundDuration);
@@ -229,6 +225,8 @@ void DrawGameplayScene(GameContext *gameCtx)
             break;
         case DISABLED:
             break;
+        case HIDDEN:
+            break;
     }
 
 
@@ -253,17 +251,17 @@ void DrawGameplayScene(GameContext *gameCtx)
             DrawIcon(
                 database.icons.healthIcon,
                 (Vector2){
-                    config.uiLeftPadding + i * (TEX_MASK_WIDTH + HEALTH_ICON_PADDING * ICON_SCALE),
+                    config.uiLeftPadding + i * SCREEN_WIDTH/28,
                     config.uiTopPadding
                 }, ICON_SCALE);
         }
 
         // nails
-        for(int i = 0; i < round->nails; i++){
+        for(int i = 0; i < gameCtx->nails; i++){
             DrawIcon(
                 database.icons.nailIcon,
                 (Vector2){
-                    config.uiLeftPadding + i * (TEX_MASK_WIDTH + NAIL_ICON_PADDING * ICON_SCALE),
+                    config.uiLeftPadding + i * SCREEN_WIDTH/48,
                     config.uiTopPadding + (TEX_MASK_HEIGHT * ICON_SCALE )
                 }, ICON_SCALE); 
         }
@@ -382,6 +380,8 @@ void DrawGameplayScene(GameContext *gameCtx)
             }, 30, BLACK, "MENU");
         }
     }
+
+    //DrawRectangleLinesEx(uiCtx.maskLayoutBox, 3, GREEN);
 }
 
 // --------------------------------------------------------------------------------------------------
@@ -417,8 +417,8 @@ void CheckGameplaySceneMouseCollision(GameContext *gameCtx)
                         // if mask is not nailed
                         if(mask->isNailed == false){
                             // try to nail the mask
-                            if(round->nails > 0){
-                                round->nails--;
+                            if(gameCtx->nails > 0){
+                                gameCtx->nails--;
                                 mask->isNailed = true;
 
                                 // play sound
@@ -426,7 +426,7 @@ void CheckGameplaySceneMouseCollision(GameContext *gameCtx)
                         // if mask is nailed
                         } else {
                             // take the nail back
-                            round->nails++;
+                            gameCtx->nails++;
                             mask->isNailed = false;
 
                             // play sound
@@ -492,7 +492,7 @@ static int GetRoundScore(GameContext *ctx)
         if (timeDifferencePercent > 100) timeDifferencePercent = 100;
     }
 
-    int scoreBonus = (evilMasksNailed * evilMasksNailed) * timeDifferencePercent;
+    int scoreBonus = 10 * (evilMasksNailed * evilMasksNailed) * timeDifferencePercent;
 }
 
 /**
@@ -539,19 +539,19 @@ static void StopRound(GameContext *ctx)
     round->secondsTaken = secondsTaken;
 }
 
-void UpdateGameplayScene(GameContext *ctx)
+void UpdateGameplayScene(GameContext *gameCtx)
 {
-    RoundContext* round = &ctx->roundCtx;
+    RoundContext* round = &gameCtx->roundCtx;
     switch(round->roundState){      
         case ROUND_STATE_NAIL_MASKS: 
-            CheckGameplaySceneMouseCollision(ctx);
+            CheckGameplaySceneMouseCollision(gameCtx);
 
             if( ( TimerTimeLeft(&round->roundTimer) <= 0)
-                || round->nails == 0
+                || gameCtx->nails == 0
                 || uiCtx.skipButtonState == PRESSED
             ){
-                uiCtx.skipButtonState == PRESSED;
-                StopRound(ctx);
+                uiCtx.skipButtonState = PRESSED;
+                StopRound(gameCtx);
                 StopTimer(&round->roundTimer);
 
                 // determine next round and set its duration time
@@ -571,7 +571,7 @@ void UpdateGameplayScene(GameContext *ctx)
                 // score after 1 second
                 StartTimer(&timeBeforeScoreCalculation, transitionTime); 
 
-                if(GetRoundDamage(ctx) > 0){     
+                if(GetRoundDamage(gameCtx) > 0){     
                     // damage 1 second after score if any was taken
                     StartTimer(&timeBeforeDealingDamage, 1.0f);
                 }
@@ -583,27 +583,27 @@ void UpdateGameplayScene(GameContext *ctx)
             if( IsTimerElapsed(&timeBeforeScoreCalculation) && IsTimerRunning(&timeBeforeScoreCalculation)){
                 StopTimer(&timeBeforeScoreCalculation);
 
-                ctx->score += GetRoundScore(ctx);
+                gameCtx->score += GetRoundScore(gameCtx);
             }
 
             if( IsTimerElapsed(&timeBeforeDealingDamage) && IsTimerRunning(&timeBeforeDealingDamage)){
                 StopTimer(&timeBeforeDealingDamage);
                 
-                ctx->health -= GetRoundDamage(ctx);
+                gameCtx->health -= GetRoundDamage(gameCtx);
 
                 StartTimer(&damageAnimationTimer, 0.15f);   // set damage animation trigger
 
-                if(ctx->health <= 0){
+                if(gameCtx->health <= 0){
                     StartTimer( &timeBeforeRoundEnd, 0.15f); // ends round as soon as damage animation stops playing
                 }
 
-                TraceLog(LOG_INFO, "damage taken: %d, new hp: %d", GetRoundDamage(ctx), ctx->health);
+                TraceLog(LOG_INFO, "damage taken: %d, new hp: %d", GetRoundDamage(gameCtx), gameCtx->health);
             }
 
             if( IsTimerElapsed(&timeBeforeRoundEnd) && IsTimerRunning(&timeBeforeRoundEnd)){
                 StopTimer(&timeBeforeRoundEnd);
                 
-                if(ctx->health > 0){
+                if(gameCtx->health > 0){
                     round->roundState = ROUND_STATE_ROUND_END;
                 } else {
                     round->roundState = ROUND_STATE_GAME_OVER;
@@ -612,11 +612,11 @@ void UpdateGameplayScene(GameContext *ctx)
             break;
 
         case ROUND_STATE_ROUND_END:
-            ctx->roundsWon++;
+            gameCtx->roundsWon++;
             SetNextScene(NEXT_ROUND);                
             break;
         case ROUND_STATE_GAME_OVER:
-            CheckGameplaySceneMouseCollision(ctx);
+            CheckGameplaySceneMouseCollision(gameCtx);
             break;
     }
 }

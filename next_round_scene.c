@@ -173,7 +173,6 @@ static void InitNextRound(GameContext *gameCtx)
     // regenerate round context
     gameCtx->roundCtx = (RoundContext){
         .evilMaskCount = cfg->evilMaskCount,
-        .nails = cfg->nails,
         .totalMaskCount = cfg->totalMaskCount,
         .roundDuration = cfg->duration,
         .secondsTaken = 0,
@@ -185,6 +184,10 @@ static void InitNextRound(GameContext *gameCtx)
         .roundState = ROUND_STATE_NAIL_MASKS
     };
 
+    // you keep nails from the last round
+    gameCtx->nails += cfg->nails;
+    if(gameCtx->nails >= MAX_NAILS) gameCtx->nails = MAX_NAILS;
+
     InitRoundMasks(gameCtx);
 }
 
@@ -195,7 +198,7 @@ static void InitNewGame(GameContext *gameCtx)
         gameCtx->evilMaskQueue[i] = (MaskId){.leftId = -1, .rightId = -1};
         previousMaskQueue[i] = (MaskId){.leftId = -1, .rightId = -1};
     }
-    gameCtx->health = 1;
+    gameCtx->health = 5;
     gameCtx->score = 0;
 }
 

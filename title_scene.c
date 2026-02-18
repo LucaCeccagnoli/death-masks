@@ -8,6 +8,7 @@ typedef struct {
     Rectangle playButtonBox;
     Rectangle instructionsButtonBox;
     Rectangle exitButtonBox;
+    Rectangle backButtonBox;
 
     Texture2D playMaskLeft;
     Texture2D playMaskRight;
@@ -19,6 +20,7 @@ typedef struct {
     bool playButtonHovered;
     bool instructionsButtonHovered;
     bool exitButtonHovered;
+    bool backButtonHovered;
 
     bool showInstructions;
 } TitleUiContext;
@@ -108,27 +110,45 @@ void LoadTitleScene()
         .width = hoveringBoxWidth,
         .height = hoveringBoxHeight
     };
+
+    int backButtonWidth = SCREEN_WIDTH / 8;
+    int backButtonHeight = ctx.titleBox.height * 2;
+    ctx.backButtonBox = (Rectangle) {
+        .x = (SCREEN_WIDTH / 8) - backButtonWidth/2
+        ,
+        .y = ctx.titleBox.y + config.uiTopPadding - backButtonHeight/2,
+        .width = backButtonWidth,
+        .height = backButtonHeight
+    };
 }
 
 void CheckMouseCollisions()
 {
     Vector2 mousePosition = GetMousePosition();
-    
-    ctx.playButtonHovered = CheckCollisionPointRec(mousePosition, ctx.playButtonBox);
-    ctx.instructionsButtonHovered = CheckCollisionPointRec(mousePosition, ctx.instructionsButtonBox);
-    ctx.exitButtonHovered = CheckCollisionPointRec(mousePosition, ctx.exitButtonBox);
-
     bool mouseClicked = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
 
-    if(mouseClicked){
-        if(ctx.playButtonHovered){
-            SetNextScene(NEXT_ROUND);
-        }
-        else if(ctx.instructionsButtonHovered){
+    if(ctx.showInstructions){
+        ctx.backButtonHovered = CheckCollisionPointRec(mousePosition, ctx.backButtonBox);
+        if (mouseClicked) {
+            if(ctx.backButtonHovered){
+                ctx.showInstructions = false;
+            } 
+        };
+    } else {
+        ctx.playButtonHovered = CheckCollisionPointRec(mousePosition, ctx.playButtonBox);
+        ctx.instructionsButtonHovered = CheckCollisionPointRec(mousePosition, ctx.instructionsButtonBox);
+        ctx.exitButtonHovered = CheckCollisionPointRec(mousePosition, ctx.exitButtonBox);
 
-        }
-        else if(ctx.exitButtonHovered){
-            SetNextScene(CLOSE_GAME); 
+        if(mouseClicked){
+            if(ctx.playButtonHovered){
+                SetNextScene(NEXT_ROUND);
+            }
+            else if(ctx.instructionsButtonHovered){
+                ctx.showInstructions = true;
+            }
+            else if(ctx.exitButtonHovered){
+                SetNextScene(CLOSE_GAME); 
+            }
         }
     }
 }
@@ -138,11 +158,59 @@ void UpdateTitleScene()
     CheckMouseCollisions();
 }
 
+
+void DrawParagraph(const char *text, int yOffset)
+{
+    Rectangle rect = (Rectangle) {
+        .x = config.uiLeftPadding,
+        .y = yOffset,
+        .width = SCREEN_WIDTH - config.uiLeftPadding * 2,
+        .height = SCREEN_HEIGHT / 16
+    };
+
+    DrawTextCentered(rect, 20, WHITE, text);
+}
+
 void DrawTitleScene()
 {    
     DrawTextCentered(ctx.titleBox, 60, WHITE, "Death Masks");
 
     if(ctx.showInstructions){
+
+        DrawRectangleRoundedLinesEx(ctx.backButtonBox, 0.2f, 4, 2, ctx.backButtonHovered ? RED: WHITE );
+        DrawTextCentered(ctx.backButtonBox, 30, ctx.backButtonHovered ? RED: WHITE, "BACK");
+
+        Rectangle subtitleRect = (Rectangle){ 
+            .x = ctx.titleBox.x,
+            .y = ctx.titleBox.y + SCREEN_HEIGHT * 0.15,
+            .width = ctx.titleBox.width,
+            .height = ctx.titleBox.height
+        }; 
+
+        // DrawTextCentered(subtitleRect, 30, WHITE, "How to play");
+
+        const char *paragraphs[8] = {
+            "At the start of each round, an evil mask will be shown",
+            "At the end of each round, all masks will open.",
+            "Click on a mask to nail it, preventing it from opening.",
+            "If an evil mask opens, bad thigs will happen...",
+            "On later rounds, the mask from the previous round will start to follow you,",
+            "Make sure you remember which one it was.",
+            "Use the SKIP button if you have nails to spare,",
+            "You may need them in the future..."
+        };
+
+        DrawParagraph(paragraphs[0], ctx.titleBox.y + 70);
+        DrawParagraph(paragraphs[1], ctx.titleBox.y + 70 + 35 * 1);
+        DrawParagraph(paragraphs[2], ctx.titleBox.y + 70 + 35 * 2);
+        DrawParagraph(paragraphs[3], ctx.titleBox.y + 70 + 35 * 3);
+
+        DrawParagraph(paragraphs[4], ctx.titleBox.y + 70 + 35 * 5);
+        DrawParagraph(paragraphs[5], ctx.titleBox.y + 70 + 35 * 6);
+
+        DrawParagraph(paragraphs[6], ctx.titleBox.y + 70 + 35 * 8);
+        DrawParagraph(paragraphs[7], ctx.titleBox.y + 70 + 35 * 9);
+       
         
     } else {
         DrawQueueMask(
@@ -188,12 +256,12 @@ void DrawTitleScene()
             DrawTextCentered(ctx.hoveringBox, 30, WHITE, "Quit");
         }
 
-        DrawRectangleLines(
-            ctx.buttonLayout.x,
-            ctx.buttonLayout.y,
-            ctx.buttonLayout.width,
-            ctx.buttonLayout.height,
-            GREEN
-        );
+        // DrawRectangleLines(
+        //     ctx.buttonLayout.x,
+        //     ctx.buttonLayout.y,
+        //     ctx.buttonLayout.width,
+        //     ctx.buttonLayout.height,
+        //     GREEN
+        // );
     }
 }

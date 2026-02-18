@@ -10,10 +10,10 @@
 
 #define SCREEN_WIDTH 800 * 1.2
 #define SCREEN_HEIGHT 450 * 1.2
-#define MASK_SCALE 2 // needs to be an integer to avoid scaling artifacts
+#define MASK_SCALE 2.2 // needs to be an integer to avoid scaling artifacts
 #define ICON_SCALE 2
 #define MASK_PADDING_FACTOR 0.005
-#define HEALTH_ICON_PADDING 6
+#define HEALTH_ICON_PADDING 20
 #define NAIL_ICON_PADDING 4
 
 #define MASK_OPENING_SPEED 500
@@ -35,6 +35,8 @@ enum {
     MAX_EVIL_MASKS = 4,
     MAX_TOTAL_MASKS = 14,
     MAX_ROUNDS = 20,
+    MAX_HEALTH = 5,
+    MAX_NAILS = 10,
 
     // drawing
     TEX_MASK_WIDTH = 32,
@@ -101,7 +103,6 @@ typedef enum {
 } RoundState;
 
 typedef struct {
-    int nails;
     int evilMaskCount;
     int totalMaskCount;
 
@@ -117,6 +118,7 @@ typedef struct {
 
 typedef struct {
     int health;
+    int nails;
     int roundsWon;
     int score;
     MaskId evilMaskQueue[MAX_EVIL_MASKS];
